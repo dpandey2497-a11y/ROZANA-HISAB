@@ -34,23 +34,44 @@
       max-width: 1120px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 12px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tab {
+      min-height: 44px;
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .view { display: none; gap: 12px; }
+    .view.active { display: grid; }
+    .homeGrid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: start;
     }
-    .col {
-      display: grid;
-      gap: 12px;
-      min-width: 0;
-    }
     @media (max-width: 720px) {
-      .wrap { grid-template-columns: 1fr; }
+      .homeGrid { grid-template-columns: 1fr; }
     }
     .card {
       background: var(--surface);
       border: 2px solid var(--border);
       border-radius: 16px;
       padding: 14px;
+      min-width: 0;
     }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     h1 { margin: 0; font-size: 20px; }
@@ -102,12 +123,11 @@
       border-radius: 12px;
       background: var(--bg);
       border: 1.5px solid var(--border);
-      cursor: pointer;
     }
     .actions { display: flex; gap: 6px; flex: 0 0 auto; }
     .split {
-      margin-top: 8px;
-      padding: 10px;
+      margin-top: 10px;
+      padding: 10px 12px;
       border-radius: 12px;
       background: var(--bg);
       border: 1.5px solid var(--border);
@@ -119,7 +139,13 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="col">
+    <div class="tabs">
+      <button class="tab active" data-tab="home">Daily Expenses</button>
+      <button class="tab" data-tab="category">Category Summary</button>
+      <button class="tab" data-tab="payment">Payment Mode</button>
+    </div>
+
+    <section class="view homeGrid active" id="view-home">
       <div class="card">
         <div class="top">
           <h1>Daily Expenses</h1>
@@ -177,28 +203,29 @@
           <button class="ghost" id="cancelEditBtn" style="display:none; flex:0 0 auto;">Cancel</button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="col">
+    <section class="view" id="view-category">
       <div class="card">
         <div class="top">
           <strong>Category Summary</strong>
-          <select id="inspectCat" style="width:auto; min-width:150px;"></select>
+          <select id="inspectCat" style="width:auto; min-width:160px;"></select>
         </div>
         <div class="split" id="inspectBox"></div>
+        <div id="catList"></div>
       </div>
+    </section>
 
+    <section class="view" id="view-payment">
       <div class="card">
         <div class="top">
-          <strong>Entries</strong>
-          <div style="display:flex; gap:6px;">
-            <select id="filterCat" style="width:auto; min-width:115px;"></select>
-            <select id="filterPay" style="width:auto; min-width:105px;"></select>
-          </div>
+          <strong>Payment Mode</strong>
+          <select id="inspectPay" style="width:auto; min-width:160px;"></select>
         </div>
-        <div id="list"></div>
+        <div class="split" id="payBox"></div>
+        <div id="payList"></div>
       </div>
-    </div>
+    </section>
   </div>
 
   <script>
@@ -267,14 +294,26 @@
     const catInp = document.getElementById('catInp');
     const payInp = document.getElementById('payInp');
     const inspectCat = document.getElementById('inspectCat');
-    const filterCat = document.getElementById('filterCat');
-    const filterPay = document.getElementById('filterPay');
+    const inspectPay = document.getElementById('inspectPay');
     const saveBtn = document.getElementById('saveBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
     const formTitle = document.getElementById('formTitle');
 
     dateInp.value = todayStr();
     monthInp.value = todayStr().slice(0, 7);
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === name);
+      });
+      document.querySelectorAll('.view').forEach((sec) => {
+        sec.classList.toggle('active', sec.id === `view-${name}`);
+      });
+    }
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
 
     function fillSelect(el, list, opts = {}) {
       const prev = el.value;
@@ -304,9 +343,8 @@
     function syncDropdowns() {
       fillSelect(catInp, meta.cats, { custom: true, defaultVal: meta.cats[0] });
       fillSelect(payInp, meta.pays, { custom: true, defaultVal: meta.pays[0] });
-      fillSelect(inspectCat, meta.cats, { defaultVal: meta.cats.includes('Eggs') ? 'Eggs' : meta.cats[0] });
-      fillSelect(filterCat, meta.cats, { allLabel: 'All categories' });
-      fillSelect(filterPay, meta.pays, { allLabel: 'All modes' });
+      fillSelect(inspectCat, meta.cats, { allLabel: 'All categories' });
+      fillSelect(inspectPay, meta.pays, { allLabel: 'All modes' });
     }
 
     function saveAll() {
@@ -337,30 +375,134 @@
       noteInp.value = '';
     }
 
-    function renderInspect(ym) {
+    function renderEntries(container, list, titleMode) {
+      container.innerHTML = '';
+      if (!list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.style.marginTop = '10px';
+        empty.textContent = 'No entries for this month.';
+        container.appendChild(empty);
+        return;
+      }
+
+      list.forEach((x) => {
+        const row = document.createElement('div');
+        row.className = 'entry';
+
+        const leftCol = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = titleMode === 'pay'
+          ? `${fmt(x.amount)} · ${x.cat}`
+          : `${fmt(x.amount)} · ${x.cat}`;
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        sub.textContent = `${x.date} · ${x.pay}${x.note ? ' · ' + x.note : ''}`;
+        leftCol.append(title, sub);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'ghost';
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = () => {
+          editId = x.id;
+          dateInp.value = x.date;
+          amtInp.value = x.amount;
+          if (!meta.cats.includes(x.cat)) meta.cats.push(x.cat);
+          if (!meta.pays.includes(x.pay)) meta.pays.push(x.pay);
+          syncDropdowns();
+          catInp.value = x.cat;
+          payInp.value = x.pay;
+          noteInp.value = x.note || '';
+          formTitle.textContent = 'Edit Expense';
+          saveBtn.textContent = 'Update';
+          cancelEditBtn.style.display = 'inline-block';
+          switchTab('home');
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = () => {
+          items = items.filter((it) => it.id !== x.id);
+          if (editId === x.id) resetEdit();
+          saveAll();
+        };
+
+        actions.append(editBtn, delBtn);
+        row.append(leftCol, actions);
+        container.appendChild(row);
+      });
+    }
+
+    function renderCategoryView(ym) {
       const cat = inspectCat.value;
-      const matched = items.filter((x) => x.date.startsWith(ym) && x.cat === cat);
+      const matched = items
+        .filter((x) => x.date.startsWith(ym) && (cat === 'ALL' || x.cat === cat))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
       const total = matched.reduce((s, x) => s + x.amount, 0);
-      const byPay = {};
-      matched.forEach((x) => { byPay[x.pay] = (byPay[x.pay] || 0) + x.amount; });
-      const split = Object.keys(byPay).length
-        ? Object.entries(byPay).map(([p, v]) => `${p}: ${fmt(v)}`).join(' · ')
+
+      const grouped = {};
+      matched.forEach((x) => {
+        const k = cat === 'ALL' ? x.cat : x.pay;
+        grouped[k] = (grouped[k] || 0) + x.amount;
+      });
+      const breakdown = Object.keys(grouped).length
+        ? Object.entries(grouped).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${fmt(v)}`).join(' · ')
         : 'No payments this month';
 
       const box = document.getElementById('inspectBox');
       box.innerHTML = '';
       const l1 = document.createElement('div');
       const st = document.createElement('strong');
-      st.textContent = `${cat} (${ym}): ${fmt(total)}`;
+      st.textContent = `${cat === 'ALL' ? 'All Categories' : cat} (${ym}): ${fmt(total)}`;
       const cnt = document.createElement('span');
       cnt.className = 'muted';
-      cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'time' : 'times'}`;
+      cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'entry' : 'entries'}`;
       l1.append(st, cnt);
 
       const l2 = document.createElement('div');
       l2.className = 'muted';
-      l2.textContent = split;
+      l2.textContent = breakdown;
       box.append(l1, l2);
+
+      renderEntries(document.getElementById('catList'), matched, 'cat');
+    }
+
+    function renderPaymentView(ym) {
+      const mode = inspectPay.value;
+      const matched = items
+        .filter((x) => x.date.startsWith(ym) && (mode === 'ALL' || x.pay === mode))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      const total = matched.reduce((s, x) => s + x.amount, 0);
+
+      const grouped = {};
+      matched.forEach((x) => {
+        const k = mode === 'ALL' ? x.pay : x.cat;
+        grouped[k] = (grouped[k] || 0) + x.amount;
+      });
+      const breakdown = Object.keys(grouped).length
+        ? Object.entries(grouped).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${fmt(v)}`).join(' · ')
+        : 'No spending this month';
+
+      const box = document.getElementById('payBox');
+      box.innerHTML = '';
+      const l1 = document.createElement('div');
+      const st = document.createElement('strong');
+      st.textContent = `${mode === 'ALL' ? 'All Modes' : mode} (${ym}): ${fmt(total)}`;
+      const cnt = document.createElement('span');
+      cnt.className = 'muted';
+      cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'entry' : 'entries'}`;
+      l1.append(st, cnt);
+
+      const l2 = document.createElement('div');
+      l2.className = 'muted';
+      l2.textContent = breakdown;
+      box.append(l1, l2);
+
+      renderEntries(document.getElementById('payList'), matched, 'pay');
     }
 
     function render() {
@@ -380,87 +522,15 @@
       document.getElementById('budgetLabel').textContent = `Left (${fmt(meta.limit)})`;
       document.getElementById('leftTotal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
-      renderInspect(ym);
-
-      const listEl = document.getElementById('list');
-      listEl.innerHTML = '';
-      const visible = items
-        .filter((x) => x.date.startsWith(ym))
-        .filter((x) => filterCat.value === 'ALL' || x.cat === filterCat.value)
-        .filter((x) => filterPay.value === 'ALL' || x.pay === filterPay.value)
-        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-
-      if (!visible.length) {
-        const empty = document.createElement('div');
-        empty.className = 'muted';
-        empty.style.marginTop = '10px';
-        empty.textContent = 'No entries for this filter.';
-        listEl.appendChild(empty);
-        return;
-      }
-
-      visible.forEach((x) => {
-        const row = document.createElement('div');
-        row.className = 'entry';
-        row.onclick = () => {
-          if (meta.cats.includes(x.cat)) {
-            inspectCat.value = x.cat;
-            renderInspect(ym);
-          }
-        };
-
-        const leftCol = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = `${fmt(x.amount)} · ${x.cat}`;
-        const sub = document.createElement('div');
-        sub.className = 'muted';
-        sub.textContent = `${x.date} · ${x.pay}${x.note ? ' · ' + x.note : ''}`;
-        leftCol.append(title, sub);
-
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-
-        const editBtn = document.createElement('button');
-        editBtn.className = 'ghost';
-        editBtn.textContent = 'Edit';
-        editBtn.onclick = (e) => {
-          e.stopPropagation();
-          editId = x.id;
-          dateInp.value = x.date;
-          amtInp.value = x.amount;
-          if (!meta.cats.includes(x.cat)) meta.cats.push(x.cat);
-          if (!meta.pays.includes(x.pay)) meta.pays.push(x.pay);
-          syncDropdowns();
-          catInp.value = x.cat;
-          payInp.value = x.pay;
-          noteInp.value = x.note || '';
-          formTitle.textContent = 'Edit Expense';
-          saveBtn.textContent = 'Update';
-          cancelEditBtn.style.display = 'inline-block';
-        };
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'ghost';
-        delBtn.textContent = 'Delete';
-        delBtn.onclick = (e) => {
-          e.stopPropagation();
-          items = items.filter((it) => it.id !== x.id);
-          if (editId === x.id) resetEdit();
-          saveAll();
-        };
-
-        actions.append(editBtn, delBtn);
-        row.append(leftCol, actions);
-        listEl.appendChild(row);
-      });
+      renderCategoryView(ym);
+      renderPaymentView(ym);
     }
 
     catInp.onchange = () => handleCustom(catInp, 'cats', 'category');
     payInp.onchange = () => handleCustom(payInp, 'pays', 'payment mode');
     monthInp.onchange = render;
-    inspectCat.onchange = () => renderInspect(monthInp.value || todayStr().slice(0, 7));
-    filterCat.onchange = render;
-    filterPay.onchange = render;
+    inspectCat.onchange = () => renderCategoryView(monthInp.value || todayStr().slice(0, 7));
+    inspectPay.onchange = () => renderPaymentView(monthInp.value || todayStr().slice(0, 7));
     cancelEditBtn.onclick = resetEdit;
 
     saveBtn.onclick = () => {
@@ -482,7 +552,6 @@
         items.push(entry);
       }
       monthInp.value = date.slice(0, 7);
-      inspectCat.value = entry.cat;
       resetEdit();
       saveAll();
     };
