@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#D96B43" />
   <title>Rozana Hisab</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./logo.png" type="image/png" />
-  <link rel="apple-touch-icon" href="./logo.png" />
   <style>
     :root {
       --bg: #FFF6EC;
@@ -66,7 +63,7 @@
     }
     button {
       min-height: 44px;
-      padding: 10px 14px;
+      padding: 10px 13px;
       font-size: 14px;
       font-weight: 700;
       border: none;
@@ -92,6 +89,7 @@
       border: 1.5px solid var(--border);
       cursor: pointer;
     }
+    .actions { display: flex; gap: 6px; flex: 0 0 auto; }
     .split {
       margin-top: 8px;
       padding: 10px;
@@ -102,7 +100,6 @@
       line-height: 1.5;
     }
     .muted { color: var(--muted); font-size: 13px; }
-    #installBtn { display: none; }
   </style>
 </head>
 <body>
@@ -121,22 +118,23 @@
           <div class="muted">Is mahine</div>
           <div class="val" id="monthTotal">₹0</div>
         </div>
-        <div class="box" id="budgetBox" title="Limit badalne ke liye tap karo">
-          <div class="muted" id="budgetLabel">Bacha (₹12k)</div>
+        <div class="box" id="budgetBox">
+          <div class="muted" id="budgetLabel">Bacha (₹12,000)</div>
           <div class="val" id="leftTotal">₹12,000</div>
         </div>
       </div>
       <div class="row">
-        <button id="installBtn">Install App</button>
         <button class="ghost" id="themeBtn">Day / Night</button>
-        <button class="ghost" id="exportBtn">Backup JSON</button>
-        <button class="ghost" id="importBtn">Restore JSON</button>
+        <button class="ghost" id="fullBtn">Full Screen</button>
+        <button class="ghost" id="jsonBtn">JSON</button>
+        <button class="ghost" id="csvBtn">CSV</button>
+        <button class="ghost" id="importBtn">Restore</button>
         <input id="importFile" type="file" accept="application/json" hidden />
       </div>
     </div>
 
     <div class="card">
-      <strong>Naya kharcha</strong>
+      <strong id="formTitle">Naya kharcha</strong>
       <div class="grid2">
         <div>
           <label for="dateInp">Date</label>
@@ -159,7 +157,8 @@
       </div>
       <div class="row" style="flex-wrap:nowrap;">
         <input id="noteInp" placeholder="Note (optional)" />
-        <button id="addBtn" style="flex:0 0 auto;">Jodo</button>
+        <button id="saveBtn" style="flex:0 0 auto;">Jodo</button>
+        <button class="ghost" id="cancelEditBtn" style="display:none; flex:0 0 auto;">Cancel</button>
       </div>
     </div>
 
@@ -184,58 +183,79 @@
   </div>
 
   <script>
+    (function setupSingleFilePWA() {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#D96B43"/><circle cx="256" cy="256" r="150" fill="#F6E4CE"/><text x="256" y="302" font-family="sans-serif" font-size="180" font-weight="800" text-anchor="middle" fill="#2E1D14">₹</text></svg>';
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      const link = document.createElement('link');
+      link.rel = 'icon';
+      link.href = iconUrl;
+      document.head.appendChild(link);
+
+      const base = location.href.split('#')[0].split('?')[0];
+      const manifest = {
+        name: 'Rozana Hisab',
+        short_name: 'Hisab',
+        start_url: base,
+        scope: base.slice(0, base.lastIndexOf('/') + 1),
+        display: 'standalone',
+        background_color: '#FFF6EC',
+        theme_color: '#D96B43',
+        icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }]
+      };
+      const mLink = document.createElement('link');
+      mLink.rel = 'manifest';
+      mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      document.head.appendChild(mLink);
+    })();
+
     const KEY = 'rozana_hisab_data_v2';
     const META_KEY = 'rozana_hisab_meta_v2';
     const CUSTOM_VAL = '__CUSTOM__';
-
     const DEFAULT_CATS = ['Milk', 'Chai', 'Banana', 'Eggs', 'Room Rent', 'Vegetable', 'Money Send'];
     const DEFAULT_PAYS = ['Kotak', 'PNB', 'Slice', 'Navi', 'Paytm'];
 
-    const mem = {};
     function readJSON(k, fallback) {
       try {
         const raw = localStorage.getItem(k);
         return raw ? JSON.parse(raw) : fallback;
       } catch {
-        return mem[k] ? JSON.parse(mem[k]) : fallback;
+        return fallback;
       }
     }
     function writeJSON(k, val) {
-      const s = JSON.stringify(val);
-      mem[k] = s;
-      try { localStorage.setItem(k, s); } catch {}
+      try { localStorage.setItem(k, JSON.stringify(val)); } catch {}
     }
-
     function todayStr() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
+    function fmt(n) {
+      return `₹${Number(n || 0).toLocaleString('en-IN')}`;
+    }
 
     let items = readJSON(KEY, []);
-    let meta = readJSON(META_KEY, {
-      limit: 12000,
-      theme: 'day',
-      cats: [...DEFAULT_CATS],
-      pays: [...DEFAULT_PAYS]
-    });
+    let meta = readJSON(META_KEY, { limit: 12000, theme: 'day', cats: [...DEFAULT_CATS], pays: [...DEFAULT_PAYS] });
     if (!Array.isArray(meta.cats) || !meta.cats.length) meta.cats = [...DEFAULT_CATS];
     if (!Array.isArray(meta.pays) || !meta.pays.length) meta.pays = [...DEFAULT_PAYS];
     if (meta.theme === 'night') document.body.classList.add('night');
 
+    let editId = null;
+
     const dateInp = document.getElementById('dateInp');
     const monthInp = document.getElementById('monthInp');
+    const amtInp = document.getElementById('amtInp');
+    const noteInp = document.getElementById('noteInp');
     const catInp = document.getElementById('catInp');
     const payInp = document.getElementById('payInp');
     const inspectCat = document.getElementById('inspectCat');
     const filterCat = document.getElementById('filterCat');
     const filterPay = document.getElementById('filterPay');
+    const saveBtn = document.getElementById('saveBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+    const formTitle = document.getElementById('formTitle');
 
     dateInp.value = todayStr();
     monthInp.value = todayStr().slice(0, 7);
-
-    function fmt(n) {
-      return `₹${Number(n || 0).toLocaleString('en-IN')}`;
-    }
 
     function fillSelect(el, list, opts = {}) {
       const prev = el.value;
@@ -258,8 +278,7 @@
         o.textContent = '+ Custom...';
         el.appendChild(o);
       }
-      const valid = [...el.options].some((o) => o.value === prev);
-      if (valid) el.value = prev;
+      if ([...el.options].some((o) => o.value === prev)) el.value = prev;
       else if (opts.defaultVal && list.includes(opts.defaultVal)) el.value = opts.defaultVal;
     }
 
@@ -281,9 +300,7 @@
       if (selectEl.value !== CUSTOM_VAL) return;
       const name = (prompt(`Naya ${label} naam likho:`) || '').trim();
       if (name) {
-        if (!meta[key].some((x) => x.toLowerCase() === name.toLowerCase())) {
-          meta[key].push(name);
-        }
+        if (!meta[key].some((x) => x.toLowerCase() === name.toLowerCase())) meta[key].push(name);
         syncDropdowns();
         selectEl.value = meta[key].find((x) => x.toLowerCase() === name.toLowerCase()) || meta[key][0];
         saveAll();
@@ -292,33 +309,39 @@
       }
     }
 
+    function resetEdit() {
+      editId = null;
+      formTitle.textContent = 'Naya kharcha';
+      saveBtn.textContent = 'Jodo';
+      cancelEditBtn.style.display = 'none';
+      amtInp.value = '';
+      noteInp.value = '';
+    }
+
     function renderInspect(ym) {
       const cat = inspectCat.value;
       const matched = items.filter((x) => x.date.startsWith(ym) && x.cat === cat);
       const total = matched.reduce((s, x) => s + x.amount, 0);
       const byPay = {};
-      matched.forEach((x) => {
-        byPay[x.pay] = (byPay[x.pay] || 0) + x.amount;
-      });
-      const splitText = Object.keys(byPay).length
+      matched.forEach((x) => { byPay[x.pay] = (byPay[x.pay] || 0) + x.amount; });
+      const split = Object.keys(byPay).length
         ? Object.entries(byPay).map(([p, v]) => `${p}: ${fmt(v)}`).join(' · ')
         : 'Is mahine koi payment nahi';
 
       const box = document.getElementById('inspectBox');
       box.innerHTML = '';
-      const line1 = document.createElement('div');
-      const strong = document.createElement('strong');
-      strong.textContent = `${cat} (${ym}): ${fmt(total)}`;
-      const count = document.createElement('span');
-      count.className = 'muted';
-      count.textContent = ` · ${matched.length} baar`;
-      line1.append(strong, count);
+      const l1 = document.createElement('div');
+      const st = document.createElement('strong');
+      st.textContent = `${cat} (${ym}): ${fmt(total)}`;
+      const cnt = document.createElement('span');
+      cnt.className = 'muted';
+      cnt.textContent = ` · ${matched.length} baar`;
+      l1.append(st, cnt);
 
-      const line2 = document.createElement('div');
-      line2.className = 'muted';
-      line2.textContent = splitText;
-
-      box.append(line1, line2);
+      const l2 = document.createElement('div');
+      l2.className = 'muted';
+      l2.textContent = split;
+      box.append(l1, l2);
     }
 
     function render() {
@@ -342,14 +365,10 @@
 
       const listEl = document.getElementById('list');
       listEl.innerHTML = '';
-      const fCat = filterCat.value;
-      const fPay = filterPay.value;
-
       const visible = items
-        .map((x, idx) => ({ ...x, idx }))
         .filter((x) => x.date.startsWith(ym))
-        .filter((x) => fCat === 'ALL' || x.cat === fCat)
-        .filter((x) => fPay === 'ALL' || x.pay === fPay)
+        .filter((x) => filterCat.value === 'ALL' || x.cat === filterCat.value)
+        .filter((x) => filterPay.value === 'ALL' || x.pay === filterPay.value)
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 
       if (!visible.length) {
@@ -379,16 +398,40 @@
         sub.textContent = `${x.date} · ${x.pay}${x.note ? ' · ' + x.note : ''}`;
         leftCol.append(title, sub);
 
-        const del = document.createElement('button');
-        del.className = 'ghost';
-        del.textContent = 'Hatao';
-        del.onclick = (e) => {
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'ghost';
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = (e) => {
           e.stopPropagation();
-          items.splice(x.idx, 1);
+          editId = x.id;
+          dateInp.value = x.date;
+          amtInp.value = x.amount;
+          if (!meta.cats.includes(x.cat)) meta.cats.push(x.cat);
+          if (!meta.pays.includes(x.pay)) meta.pays.push(x.pay);
+          syncDropdowns();
+          catInp.value = x.cat;
+          payInp.value = x.pay;
+          noteInp.value = x.note || '';
+          formTitle.textContent = 'Entry edit karo';
+          saveBtn.textContent = 'Update';
+          cancelEditBtn.style.display = 'inline-block';
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = 'Hatao';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          items = items.filter((it) => it.id !== x.id);
+          if (editId === x.id) resetEdit();
           saveAll();
         };
 
-        row.append(leftCol, del);
+        actions.append(editBtn, delBtn);
+        row.append(leftCol, actions);
         listEl.appendChild(row);
       });
     }
@@ -399,47 +442,64 @@
     inspectCat.onchange = () => renderInspect(monthInp.value || todayStr().slice(0, 7));
     filterCat.onchange = render;
     filterPay.onchange = render;
+    cancelEditBtn.onclick = resetEdit;
 
-    document.getElementById('addBtn').onclick = () => {
-      const amount = Number(document.getElementById('amtInp').value);
+    saveBtn.onclick = () => {
+      const amount = Number(amtInp.value);
       if (!amount || amount <= 0) return;
       if (catInp.value === CUSTOM_VAL || payInp.value === CUSTOM_VAL) return;
       const date = dateInp.value || todayStr();
-      items.push({
-        id: Date.now(),
+      const entry = {
+        id: editId ?? Date.now(),
         date,
         amount,
         cat: catInp.value,
         pay: payInp.value,
-        note: document.getElementById('noteInp').value.trim()
-      });
+        note: noteInp.value.trim()
+      };
+      if (editId !== null) {
+        items = items.map((x) => (x.id === editId ? entry : x));
+      } else {
+        items.push(entry);
+      }
       monthInp.value = date.slice(0, 7);
-      inspectCat.value = catInp.value;
-      document.getElementById('amtInp').value = '';
-      document.getElementById('noteInp').value = '';
+      inspectCat.value = entry.cat;
+      resetEdit();
       saveAll();
     };
 
     document.getElementById('budgetBox').onclick = () => {
       const val = Number(prompt('Mahine ka budget (₹):', meta.limit));
-      if (val > 0) {
-        meta.limit = val;
-        saveAll();
-      }
+      if (val > 0) { meta.limit = val; saveAll(); }
     };
 
     document.getElementById('themeBtn').onclick = () => {
-      const night = document.body.classList.toggle('night');
-      meta.theme = night ? 'night' : 'day';
+      meta.theme = document.body.classList.toggle('night') ? 'night' : 'day';
       saveAll();
     };
 
-    document.getElementById('exportBtn').onclick = () => {
-      const payload = { version: 2, meta, items };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    document.getElementById('fullBtn').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+
+    document.getElementById('jsonBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify({ version: 2, meta, items }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `rozana-hisab-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    document.getElementById('csvBtn').onclick = () => {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [['Date', 'Kharch', 'PaymentMode', 'Amount', 'Note']];
+      items.forEach((x) => rows.push([x.date, x.cat, x.pay, x.amount, x.note || '']));
+      const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `rozana-hisab-${todayStr()}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
     };
@@ -451,9 +511,8 @@
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
-        if (Array.isArray(parsed)) {
-          items = parsed;
-        } else if (parsed && Array.isArray(parsed.items)) {
+        if (Array.isArray(parsed)) items = parsed;
+        else if (parsed && Array.isArray(parsed.items)) {
           items = parsed.items;
           if (parsed.meta) meta = { ...meta, ...parsed.meta };
         }
@@ -462,25 +521,6 @@
       } catch {}
       importFile.value = '';
     };
-
-    let deferredPrompt = null;
-    const installBtn = document.getElementById('installBtn');
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.style.display = 'inline-block';
-    });
-    installBtn.onclick = async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      installBtn.style.display = 'none';
-    };
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
-    }
 
     syncDropdowns();
     render();
