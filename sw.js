@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rozana-hisab-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'rozana-hisab-v2';
+const ASSETS = ['./', './index.html', './manifest.json', './logo.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
