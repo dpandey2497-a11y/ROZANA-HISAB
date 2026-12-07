@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#D96B43" />
-  <title>Rozana Hisab</title>
+  <title>Daily Expenses</title>
   <style>
     :root {
       --bg: #FFF6EC;
@@ -122,20 +122,20 @@
     <div class="col">
       <div class="card">
         <div class="top">
-          <h1>Rozana Hisab</h1>
+          <h1>Daily Expenses</h1>
           <input id="monthInp" type="month" style="width:auto; min-height:38px;" />
         </div>
         <div class="stats">
           <div class="box">
-            <div class="muted">Aaj</div>
+            <div class="muted">Today</div>
             <div class="val" id="todayTotal">₹0</div>
           </div>
           <div class="box">
-            <div class="muted">Is mahine</div>
+            <div class="muted">This Month</div>
             <div class="val" id="monthTotal">₹0</div>
           </div>
           <div class="box" id="budgetBox">
-            <div class="muted" id="budgetLabel">Bacha (₹12,000)</div>
+            <div class="muted" id="budgetLabel">Left (₹12,000)</div>
             <div class="val" id="leftTotal">₹12,000</div>
           </div>
         </div>
@@ -150,7 +150,7 @@
       </div>
 
       <div class="card">
-        <strong id="formTitle">Naya kharcha</strong>
+        <strong id="formTitle">New Expense</strong>
         <div class="grid2">
           <div>
             <label for="dateInp">Date</label>
@@ -163,17 +163,17 @@
         </div>
         <div class="grid2">
           <div>
-            <label for="catInp">Kharch</label>
+            <label for="catInp">Category</label>
             <select id="catInp"></select>
           </div>
           <div>
-            <label for="payInp">Payment mode</label>
+            <label for="payInp">Payment Mode</label>
             <select id="payInp"></select>
           </div>
         </div>
         <div class="row" style="flex-wrap:nowrap;">
           <input id="noteInp" placeholder="Note (optional)" />
-          <button id="saveBtn" style="flex:0 0 auto;">Jodo</button>
+          <button id="saveBtn" style="flex:0 0 auto;">Add</button>
           <button class="ghost" id="cancelEditBtn" style="display:none; flex:0 0 auto;">Cancel</button>
         </div>
       </div>
@@ -182,7 +182,7 @@
     <div class="col">
       <div class="card">
         <div class="top">
-          <strong>Kharch hisab dekho</strong>
+          <strong>Category Summary</strong>
           <select id="inspectCat" style="width:auto; min-width:150px;"></select>
         </div>
         <div class="split" id="inspectBox"></div>
@@ -212,8 +212,8 @@
 
       const base = location.href.split('#')[0].split('?')[0];
       const manifest = {
-        name: 'Rozana Hisab',
-        short_name: 'Hisab',
+        name: 'Daily Expenses',
+        short_name: 'Expenses',
         start_url: base,
         scope: base.slice(0, base.lastIndexOf('/') + 1),
         display: 'standalone',
@@ -230,7 +230,7 @@
     const KEY = 'rozana_hisab_data_v2';
     const META_KEY = 'rozana_hisab_meta_v2';
     const CUSTOM_VAL = '__CUSTOM__';
-    const DEFAULT_CATS = ['Milk', 'Chai', 'Banana', 'Eggs', 'Room Rent', 'Vegetable', 'Money Send'];
+    const DEFAULT_CATS = ['Milk', 'Tea', 'Banana', 'Eggs', 'Room Rent', 'Vegetable', 'Money Send'];
     const DEFAULT_PAYS = ['Kotak', 'PNB', 'Slice', 'Navi', 'Paytm'];
 
     function readJSON(k, fallback) {
@@ -305,8 +305,8 @@
       fillSelect(catInp, meta.cats, { custom: true, defaultVal: meta.cats[0] });
       fillSelect(payInp, meta.pays, { custom: true, defaultVal: meta.pays[0] });
       fillSelect(inspectCat, meta.cats, { defaultVal: meta.cats.includes('Eggs') ? 'Eggs' : meta.cats[0] });
-      fillSelect(filterCat, meta.cats, { allLabel: 'Sab kharch' });
-      fillSelect(filterPay, meta.pays, { allLabel: 'Sab mode' });
+      fillSelect(filterCat, meta.cats, { allLabel: 'All categories' });
+      fillSelect(filterPay, meta.pays, { allLabel: 'All modes' });
     }
 
     function saveAll() {
@@ -317,7 +317,7 @@
 
     function handleCustom(selectEl, key, label) {
       if (selectEl.value !== CUSTOM_VAL) return;
-      const name = (prompt(`Naya ${label} naam likho:`) || '').trim();
+      const name = (prompt(`Enter new ${label} name:`) || '').trim();
       if (name) {
         if (!meta[key].some((x) => x.toLowerCase() === name.toLowerCase())) meta[key].push(name);
         syncDropdowns();
@@ -330,8 +330,8 @@
 
     function resetEdit() {
       editId = null;
-      formTitle.textContent = 'Naya kharcha';
-      saveBtn.textContent = 'Jodo';
+      formTitle.textContent = 'New Expense';
+      saveBtn.textContent = 'Add';
       cancelEditBtn.style.display = 'none';
       amtInp.value = '';
       noteInp.value = '';
@@ -345,7 +345,7 @@
       matched.forEach((x) => { byPay[x.pay] = (byPay[x.pay] || 0) + x.amount; });
       const split = Object.keys(byPay).length
         ? Object.entries(byPay).map(([p, v]) => `${p}: ${fmt(v)}`).join(' · ')
-        : 'Is mahine koi payment nahi';
+        : 'No payments this month';
 
       const box = document.getElementById('inspectBox');
       box.innerHTML = '';
@@ -354,7 +354,7 @@
       st.textContent = `${cat} (${ym}): ${fmt(total)}`;
       const cnt = document.createElement('span');
       cnt.className = 'muted';
-      cnt.textContent = ` · ${matched.length} baar`;
+      cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'time' : 'times'}`;
       l1.append(st, cnt);
 
       const l2 = document.createElement('div');
@@ -377,7 +377,7 @@
       const left = meta.limit - mSum;
       document.getElementById('todayTotal').textContent = fmt(tSum);
       document.getElementById('monthTotal').textContent = fmt(mSum);
-      document.getElementById('budgetLabel').textContent = `Bacha (${fmt(meta.limit)})`;
+      document.getElementById('budgetLabel').textContent = `Left (${fmt(meta.limit)})`;
       document.getElementById('leftTotal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
       renderInspect(ym);
@@ -394,7 +394,7 @@
         const empty = document.createElement('div');
         empty.className = 'muted';
         empty.style.marginTop = '10px';
-        empty.textContent = 'Is filter mein koi entry nahi hai.';
+        empty.textContent = 'No entries for this filter.';
         listEl.appendChild(empty);
         return;
       }
@@ -434,14 +434,14 @@
           catInp.value = x.cat;
           payInp.value = x.pay;
           noteInp.value = x.note || '';
-          formTitle.textContent = 'Entry edit karo';
+          formTitle.textContent = 'Edit Expense';
           saveBtn.textContent = 'Update';
           cancelEditBtn.style.display = 'inline-block';
         };
 
         const delBtn = document.createElement('button');
         delBtn.className = 'ghost';
-        delBtn.textContent = 'Hatao';
+        delBtn.textContent = 'Delete';
         delBtn.onclick = (e) => {
           e.stopPropagation();
           items = items.filter((it) => it.id !== x.id);
@@ -455,7 +455,7 @@
       });
     }
 
-    catInp.onchange = () => handleCustom(catInp, 'cats', 'kharch');
+    catInp.onchange = () => handleCustom(catInp, 'cats', 'category');
     payInp.onchange = () => handleCustom(payInp, 'pays', 'payment mode');
     monthInp.onchange = render;
     inspectCat.onchange = () => renderInspect(monthInp.value || todayStr().slice(0, 7));
@@ -488,7 +488,7 @@
     };
 
     document.getElementById('budgetBox').onclick = () => {
-      const val = Number(prompt('Mahine ka budget (₹):', meta.limit));
+      const val = Number(prompt('Monthly budget (₹):', meta.limit));
       if (val > 0) { meta.limit = val; saveAll(); }
     };
 
@@ -506,19 +506,19 @@
       const blob = new Blob([JSON.stringify({ version: 2, meta, items }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `rozana-hisab-${todayStr()}.json`;
+      a.download = `daily-expenses-${todayStr()}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     };
 
     document.getElementById('csvBtn').onclick = () => {
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = [['Date', 'Kharch', 'PaymentMode', 'Amount', 'Note']];
+      const rows = [['Date', 'Category', 'PaymentMode', 'Amount', 'Note']];
       items.forEach((x) => rows.push([x.date, x.cat, x.pay, x.amount, x.note || '']));
       const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `rozana-hisab-${todayStr()}.csv`;
+      a.download = `daily-expenses-${todayStr()}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
     };
