@@ -222,6 +222,20 @@
           <strong>Payment Mode</strong>
           <select id="inspectPay" style="width:auto; min-width:160px;"></select>
         </div>
+        <div class="stats">
+          <div class="box" id="payBudgetBox">
+            <div class="muted" id="payBudgetLabel">Total Budget</div>
+            <div class="val" id="payBudgetVal">₹12,000</div>
+          </div>
+          <div class="box">
+            <div class="muted">This Month</div>
+            <div class="val" id="paySpentVal">₹0</div>
+          </div>
+          <div class="box">
+            <div class="muted">Left Money</div>
+            <div class="val" id="payLeftVal">₹12,000</div>
+          </div>
+        </div>
         <div class="split" id="payBox"></div>
         <div id="payList"></div>
       </div>
@@ -280,9 +294,16 @@
     }
 
     let items = readJSON(KEY, []);
-    let meta = readJSON(META_KEY, { limit: 12000, theme: 'day', cats: [...DEFAULT_CATS], pays: [...DEFAULT_PAYS] });
+    let meta = readJSON(META_KEY, {
+      limit: 12000,
+      payLimits: {},
+      theme: 'day',
+      cats: [...DEFAULT_CATS],
+      pays: [...DEFAULT_PAYS]
+    });
     if (!Array.isArray(meta.cats) || !meta.cats.length) meta.cats = [...DEFAULT_CATS];
     if (!Array.isArray(meta.pays) || !meta.pays.length) meta.pays = [...DEFAULT_PAYS];
+    if (!meta.payLimits || typeof meta.payLimits !== 'object') meta.payLimits = {};
     if (meta.theme === 'night') document.body.classList.add('night');
 
     let editId = null;
@@ -375,7 +396,13 @@
       noteInp.value = '';
     }
 
-    function renderEntries(container, list, titleMode) {
+    function getModeBudget(mode) {
+      if (mode === 'ALL') return meta.limit;
+      const custom = Number(meta.payLimits[mode]);
+      return custom > 0 ? custom : meta.limit;
+    }
+
+    function renderEntries(container, list) {
       container.innerHTML = '';
       if (!list.length) {
         const empty = document.createElement('div');
@@ -392,9 +419,7 @@
 
         const leftCol = document.createElement('div');
         const title = document.createElement('strong');
-        title.textContent = titleMode === 'pay'
-          ? `${fmt(x.amount)} · ${x.cat}`
-          : `${fmt(x.amount)} · ${x.cat}`;
+        title.textContent = `${fmt(x.amount)} · ${x.cat}`;
         const sub = document.createElement('div');
         sub.className = 'muted';
         sub.textContent = `${x.date} · ${x.pay}${x.note ? ' · ' + x.note : ''}`;
@@ -468,7 +493,7 @@
       l2.textContent = breakdown;
       box.append(l1, l2);
 
-      renderEntries(document.getElementById('catList'), matched, 'cat');
+      renderEntries(document.getElementById('catList'), matched);
     }
 
     function renderPaymentView(ym) {
@@ -476,7 +501,14 @@
       const matched = items
         .filter((x) => x.date.startsWith(ym) && (mode === 'ALL' || x.pay === mode))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-      const total = matched.reduce((s, x) => s + x.amount, 0);
+      const spent = matched.reduce((s, x) => s + x.amount, 0);
+      const budget = getModeBudget(mode);
+      const left = budget - spent;
+
+      document.getElementById('payBudgetLabel').textContent = mode === 'ALL' ? 'Total Budget' : `${mode} Budget`;
+      document.getElementById('payBudgetVal').textContent = fmt(budget);
+      document.getElementById('paySpentVal').textContent = fmt(spent);
+      document.getElementById('payLeftVal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
       const grouped = {};
       matched.forEach((x) => {
@@ -491,7 +523,7 @@
       box.innerHTML = '';
       const l1 = document.createElement('div');
       const st = document.createElement('strong');
-      st.textContent = `${mode === 'ALL' ? 'All Modes' : mode} (${ym}): ${fmt(total)}`;
+      st.textContent = `${mode === 'ALL' ? 'All Modes' : mode} (${ym})`;
       const cnt = document.createElement('span');
       cnt.className = 'muted';
       cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'entry' : 'entries'}`;
@@ -502,7 +534,7 @@
       l2.textContent = breakdown;
       box.append(l1, l2);
 
-      renderEntries(document.getElementById('payList'), matched, 'pay');
+      renderEntries(document.getElementById('payList'), matched);
     }
 
     function render() {
@@ -559,6 +591,28 @@
     document.getElementById('budgetBox').onclick = () => {
       const val = Number(prompt('Monthly budget (₹):', meta.limit));
       if (val > 0) { meta.limit = val; saveAll(); }
+    };
+
+    document.getElementById('payBudgetBox').onclick = () => {
+      const mode = inspectPay.value;
+      if (mode === 'ALL') {
+        const val = Number(prompt('Monthly budget (₹):', meta.limit));
+        if (val > 0) { meta.limit = val; saveAll(); }
+        return;
+      }
+      const raw = prompt(`${mode} monthly budget (₹) — leave blank to use main budget:`, meta.payLimits[mode] || '');
+      if (raw === null) return;
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        delete meta.payLimits[mode];
+        saveAll();
+        return;
+      }
+      const val = Number(trimmed);
+      if (val > 0) {
+        meta.payLimits[mode] = val;
+        saveAll();
+      }
     };
 
     document.getElementById('themeBtn').onclick = () => {
