@@ -38,13 +38,13 @@
     }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
     }
     .tab {
       min-height: 44px;
-      padding: 10px 8px;
-      font-size: 14px;
+      padding: 8px 6px;
+      font-size: 13px;
       font-weight: 700;
       border-radius: 12px;
       border: 2px solid var(--border);
@@ -65,6 +65,7 @@
     }
     @media (max-width: 720px) {
       .homeGrid { grid-template-columns: 1fr; }
+      .tabs { grid-template-columns: repeat(3, 1fr); }
     }
     .card {
       background: var(--surface);
@@ -124,7 +125,7 @@
       background: var(--bg);
       border: 1.5px solid var(--border);
     }
-    .actions { display: flex; gap: 6px; flex: 0 0 auto; }
+    .actions { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; }
     .split {
       margin-top: 10px;
       padding: 10px 12px;
@@ -135,6 +136,16 @@
       line-height: 1.5;
     }
     .muted { color: var(--muted); font-size: 13px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-left: 6px;
+    }
   </style>
 </head>
 <body>
@@ -143,6 +154,8 @@
       <button class="tab active" data-tab="home">Daily Expenses</button>
       <button class="tab" data-tab="category">Category Summary</button>
       <button class="tab" data-tab="payment">Payment Mode</button>
+      <button class="tab" data-tab="receivable">Receivable</button>
+      <button class="tab" data-tab="debt">Debt</button>
     </div>
 
     <section class="view homeGrid active" id="view-home">
@@ -240,6 +253,110 @@
         <div id="payList"></div>
       </div>
     </section>
+
+    <section class="view homeGrid" id="view-receivable">
+      <div class="card">
+        <strong>Receivable (Money Given)</strong>
+        <div class="stats">
+          <div class="box">
+            <div class="muted">Total Given</div>
+            <div class="val" id="recGivenVal">₹0</div>
+          </div>
+          <div class="box">
+            <div class="muted">Received</div>
+            <div class="val" id="recBackVal">₹0</div>
+          </div>
+          <div class="box">
+            <div class="muted" id="recCountLabel">Pending (0)</div>
+            <div class="val" id="recPendingVal">₹0</div>
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="recPersonInp">Person Name</label>
+            <input id="recPersonInp" placeholder="e.g. Rahul" />
+          </div>
+          <div>
+            <label for="recAmtInp">Amount Given (₹)</label>
+            <input id="recAmtInp" type="number" inputmode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="recDateInp">Date</label>
+            <input id="recDateInp" type="date" />
+          </div>
+          <div>
+            <label for="recNoteInp">Note (optional)</label>
+            <input id="recNoteInp" placeholder="Reason / mode" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="recAddBtn">Add Receivable</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <strong>Receivable List</strong>
+          <select id="recFilterPerson" style="width:auto; min-width:150px;"></select>
+        </div>
+        <div class="split" id="recSummaryBox"></div>
+        <div id="recList"></div>
+      </div>
+    </section>
+
+    <section class="view homeGrid" id="view-debt">
+      <div class="card">
+        <strong>Debt (Money Borrowed)</strong>
+        <div class="stats">
+          <div class="box">
+            <div class="muted">Total Borrowed</div>
+            <div class="val" id="debtTotalVal">₹0</div>
+          </div>
+          <div class="box">
+            <div class="muted">Repaid</div>
+            <div class="val" id="debtPaidVal">₹0</div>
+          </div>
+          <div class="box">
+            <div class="muted" id="debtCountLabel">Remaining (0)</div>
+            <div class="val" id="debtLeftVal">₹0</div>
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="debtPersonInp">Lender Name</label>
+            <input id="debtPersonInp" placeholder="e.g. Amit" />
+          </div>
+          <div>
+            <label for="debtAmtInp">Amount Borrowed (₹)</label>
+            <input id="debtAmtInp" type="number" inputmode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="debtDateInp">Date</label>
+            <input id="debtDateInp" type="date" />
+          </div>
+          <div>
+            <label for="debtNoteInp">Note (optional)</label>
+            <input id="debtNoteInp" placeholder="Reason / mode" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="debtAddBtn">Add Debt</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <strong>Debt List</strong>
+          <select id="debtFilterPerson" style="width:auto; min-width:150px;"></select>
+        </div>
+        <div class="split" id="debtSummaryBox"></div>
+        <div id="debtList"></div>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -270,6 +387,8 @@
 
     const KEY = 'rozana_hisab_data_v2';
     const META_KEY = 'rozana_hisab_meta_v2';
+    const REC_KEY = 'rozana_hisab_rec_v1';
+    const DEBT_KEY = 'rozana_hisab_debt_v1';
     const CUSTOM_VAL = '__CUSTOM__';
     const DEFAULT_CATS = ['Milk', 'Tea', 'Banana', 'Eggs', 'Room Rent', 'Vegetable', 'Money Send'];
     const DEFAULT_PAYS = ['Kotak', 'PNB', 'Slice', 'Navi', 'Paytm'];
@@ -301,9 +420,14 @@
       cats: [...DEFAULT_CATS],
       pays: [...DEFAULT_PAYS]
     });
+    let receivables = readJSON(REC_KEY, []);
+    let debts = readJSON(DEBT_KEY, []);
+
     if (!Array.isArray(meta.cats) || !meta.cats.length) meta.cats = [...DEFAULT_CATS];
     if (!Array.isArray(meta.pays) || !meta.pays.length) meta.pays = [...DEFAULT_PAYS];
     if (!meta.payLimits || typeof meta.payLimits !== 'object') meta.payLimits = {};
+    if (!Array.isArray(receivables)) receivables = [];
+    if (!Array.isArray(debts)) debts = [];
     if (meta.theme === 'night') document.body.classList.add('night');
 
     let editId = null;
@@ -320,7 +444,14 @@
     const cancelEditBtn = document.getElementById('cancelEditBtn');
     const formTitle = document.getElementById('formTitle');
 
+    const recDateInp = document.getElementById('recDateInp');
+    const recFilterPerson = document.getElementById('recFilterPerson');
+    const debtDateInp = document.getElementById('debtDateInp');
+    const debtFilterPerson = document.getElementById('debtFilterPerson');
+
     dateInp.value = todayStr();
+    recDateInp.value = todayStr();
+    debtDateInp.value = todayStr();
     monthInp.value = todayStr().slice(0, 7);
 
     function switchTab(name) {
@@ -361,16 +492,34 @@
       else if (opts.defaultVal && list.includes(opts.defaultVal)) el.value = opts.defaultVal;
     }
 
+    function uniqueNames(arr) {
+      const seen = new Set();
+      const out = [];
+      arr.forEach((x) => {
+        const n = (x.person || '').trim();
+        if (n && !seen.has(n.toLowerCase())) {
+          seen.add(n.toLowerCase());
+          out.push(n);
+        }
+      });
+      return out;
+    }
+
     function syncDropdowns() {
       fillSelect(catInp, meta.cats, { custom: true, defaultVal: meta.cats[0] });
       fillSelect(payInp, meta.pays, { custom: true, defaultVal: meta.pays[0] });
       fillSelect(inspectCat, meta.cats, { allLabel: 'All categories' });
       fillSelect(inspectPay, meta.pays, { allLabel: 'All modes' });
+      fillSelect(recFilterPerson, uniqueNames(receivables), { allLabel: 'All people' });
+      fillSelect(debtFilterPerson, uniqueNames(debts), { allLabel: 'All lenders' });
     }
 
     function saveAll() {
       writeJSON(KEY, items);
       writeJSON(META_KEY, meta);
+      writeJSON(REC_KEY, receivables);
+      writeJSON(DEBT_KEY, debts);
+      syncDropdowns();
       render();
     }
 
@@ -537,6 +686,174 @@
       renderEntries(document.getElementById('payList'), matched);
     }
 
+    function renderReceivableView() {
+      const filter = recFilterPerson.value || 'ALL';
+      const list = receivables
+        .filter((r) => filter === 'ALL' || r.person.toLowerCase() === filter.toLowerCase())
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+      let given = 0;
+      let back = 0;
+      list.forEach((r) => {
+        given += Number(r.amount || 0);
+        back += Number(r.received || 0);
+      });
+      const pending = Math.max(0, given - back);
+
+      document.getElementById('recGivenVal').textContent = fmt(given);
+      document.getElementById('recBackVal').textContent = fmt(back);
+      document.getElementById('recCountLabel').textContent = `Pending (${list.length})`;
+      document.getElementById('recPendingVal').textContent = fmt(pending);
+
+      const byPerson = {};
+      list.forEach((r) => {
+        const rem = Math.max(0, Number(r.amount || 0) - Number(r.received || 0));
+        byPerson[r.person] = (byPerson[r.person] || 0) + rem;
+      });
+      const summaryBox = document.getElementById('recSummaryBox');
+      summaryBox.textContent = Object.keys(byPerson).length
+        ? `Total Entries: ${list.length} · ` + Object.entries(byPerson).map(([p, v]) => `${p}: ${fmt(v)} due`).join(' · ')
+        : 'No receivable records yet.';
+
+      const container = document.getElementById('recList');
+      container.innerHTML = '';
+      list.forEach((r) => {
+        const amt = Number(r.amount || 0);
+        const rec = Number(r.received || 0);
+        const due = Math.max(0, amt - rec);
+
+        const row = document.createElement('div');
+        row.className = 'entry';
+
+        const leftCol = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${r.person} · ${fmt(amt)}`;
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = due === 0 ? 'Received Full' : `Due ${fmt(due)}`;
+        title.appendChild(badge);
+
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        const recInfo = rec > 0 ? ` · Received: ${fmt(rec)}${r.receivedDate ? ' (' + r.receivedDate + ')' : ''}` : '';
+        sub.textContent = `${r.date}${r.note ? ' · ' + r.note : ''}${recInfo}`;
+        leftCol.append(title, sub);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const recBtn = document.createElement('button');
+        recBtn.textContent = 'Received';
+        recBtn.onclick = () => {
+          const defaultVal = due > 0 ? due : amt;
+          const raw = prompt(`Received amount from ${r.person} (Total given ${fmt(amt)}, already received ${fmt(rec)}):`, defaultVal);
+          if (raw === null) return;
+          const addVal = Number(raw);
+          if (Number.isNaN(addVal) || addVal < 0) return;
+          const mode = confirm('OK = Add to already received amount\nCancel = Set exact total received amount');
+          r.received = mode ? Math.min(amt, rec + addVal) : Math.min(amt, addVal);
+          r.receivedDate = todayStr();
+          saveAll();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = () => {
+          receivables = receivables.filter((it) => it.id !== r.id);
+          saveAll();
+        };
+
+        actions.append(recBtn, delBtn);
+        row.append(leftCol, actions);
+        container.appendChild(row);
+      });
+    }
+
+    function renderDebtView() {
+      const filter = debtFilterPerson.value || 'ALL';
+      const list = debts
+        .filter((d) => filter === 'ALL' || d.person.toLowerCase() === filter.toLowerCase())
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+      let borrowed = 0;
+      let repaid = 0;
+      list.forEach((d) => {
+        borrowed += Number(d.amount || 0);
+        repaid += Number(d.paid || 0);
+      });
+      const left = Math.max(0, borrowed - repaid);
+
+      document.getElementById('debtTotalVal').textContent = fmt(borrowed);
+      document.getElementById('debtPaidVal').textContent = fmt(repaid);
+      document.getElementById('debtCountLabel').textContent = `Remaining (${list.length})`;
+      document.getElementById('debtLeftVal').textContent = fmt(left);
+
+      const byPerson = {};
+      list.forEach((d) => {
+        const rem = Math.max(0, Number(d.amount || 0) - Number(d.paid || 0));
+        byPerson[d.person] = (byPerson[d.person] || 0) + rem;
+      });
+      const summaryBox = document.getElementById('debtSummaryBox');
+      summaryBox.textContent = Object.keys(byPerson).length
+        ? `Total Entries: ${list.length} · ` + Object.entries(byPerson).map(([p, v]) => `${p}: ${fmt(v)} left`).join(' · ')
+        : 'No debt records yet.';
+
+      const container = document.getElementById('debtList');
+      container.innerHTML = '';
+      list.forEach((d) => {
+        const amt = Number(d.amount || 0);
+        const paid = Number(d.paid || 0);
+        const rem = Math.max(0, amt - paid);
+
+        const row = document.createElement('div');
+        row.className = 'entry';
+
+        const leftCol = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${d.person} · ${fmt(amt)}`;
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = rem === 0 ? 'Paid Full' : `Left ${fmt(rem)}`;
+        title.appendChild(badge);
+
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        const paidInfo = paid > 0 ? ` · Repaid: ${fmt(paid)}${d.paidDate ? ' (' + d.paidDate + ')' : ''}` : '';
+        sub.textContent = `${d.date}${d.note ? ' · ' + d.note : ''}${paidInfo}`;
+        leftCol.append(title, sub);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const payBtn = document.createElement('button');
+        payBtn.textContent = 'Repaid';
+        payBtn.onclick = () => {
+          const defaultVal = rem > 0 ? rem : amt;
+          const raw = prompt(`Amount repaid to ${d.person} (Total borrowed ${fmt(amt)}, already repaid ${fmt(paid)}):`, defaultVal);
+          if (raw === null) return;
+          const addVal = Number(raw);
+          if (Number.isNaN(addVal) || addVal < 0) return;
+          const mode = confirm('OK = Add to already repaid amount\nCancel = Set exact total repaid amount');
+          d.paid = mode ? Math.min(amt, paid + addVal) : Math.min(amt, addVal);
+          d.paidDate = todayStr();
+          saveAll();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = () => {
+          debts = debts.filter((it) => it.id !== d.id);
+          saveAll();
+        };
+
+        actions.append(payBtn, delBtn);
+        row.append(leftCol, actions);
+        container.appendChild(row);
+      });
+    }
+
     function render() {
       const today = todayStr();
       const ym = monthInp.value || today.slice(0, 7);
@@ -556,6 +873,8 @@
 
       renderCategoryView(ym);
       renderPaymentView(ym);
+      renderReceivableView();
+      renderDebtView();
     }
 
     catInp.onchange = () => handleCustom(catInp, 'cats', 'category');
@@ -563,6 +882,8 @@
     monthInp.onchange = render;
     inspectCat.onchange = () => renderCategoryView(monthInp.value || todayStr().slice(0, 7));
     inspectPay.onchange = () => renderPaymentView(monthInp.value || todayStr().slice(0, 7));
+    recFilterPerson.onchange = renderReceivableView;
+    debtFilterPerson.onchange = renderDebtView;
     cancelEditBtn.onclick = resetEdit;
 
     saveBtn.onclick = () => {
@@ -585,6 +906,42 @@
       }
       monthInp.value = date.slice(0, 7);
       resetEdit();
+      saveAll();
+    };
+
+    document.getElementById('recAddBtn').onclick = () => {
+      const person = document.getElementById('recPersonInp').value.trim();
+      const amount = Number(document.getElementById('recAmtInp').value);
+      if (!person || !amount || amount <= 0) return;
+      receivables.push({
+        id: Date.now(),
+        person,
+        amount,
+        received: 0,
+        date: recDateInp.value || todayStr(),
+        note: document.getElementById('recNoteInp').value.trim()
+      });
+      document.getElementById('recPersonInp').value = '';
+      document.getElementById('recAmtInp').value = '';
+      document.getElementById('recNoteInp').value = '';
+      saveAll();
+    };
+
+    document.getElementById('debtAddBtn').onclick = () => {
+      const person = document.getElementById('debtPersonInp').value.trim();
+      const amount = Number(document.getElementById('debtAmtInp').value);
+      if (!person || !amount || amount <= 0) return;
+      debts.push({
+        id: Date.now(),
+        person,
+        amount,
+        paid: 0,
+        date: debtDateInp.value || todayStr(),
+        note: document.getElementById('debtNoteInp').value.trim()
+      });
+      document.getElementById('debtPersonInp').value = '';
+      document.getElementById('debtAmtInp').value = '';
+      document.getElementById('debtNoteInp').value = '';
       saveAll();
     };
 
@@ -626,7 +983,7 @@
     };
 
     document.getElementById('jsonBtn').onclick = () => {
-      const blob = new Blob([JSON.stringify({ version: 2, meta, items }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ version: 3, meta, items, receivables, debts }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `daily-expenses-${todayStr()}.json`;
@@ -657,8 +1014,9 @@
         else if (parsed && Array.isArray(parsed.items)) {
           items = parsed.items;
           if (parsed.meta) meta = { ...meta, ...parsed.meta };
+          if (Array.isArray(parsed.receivables)) receivables = parsed.receivables;
+          if (Array.isArray(parsed.debts)) debts = parsed.debts;
         }
-        syncDropdowns();
         saveAll();
       } catch {}
       importFile.value = '';
