@@ -146,6 +146,11 @@
       border: 1px solid var(--border);
       margin-left: 6px;
     }
+    .badge.done {
+      background: #1B7A43;
+      border-color: #1B7A43;
+      color: #FFFFFF;
+    }
   </style>
 </head>
 <body>
@@ -729,7 +734,7 @@
         const title = document.createElement('strong');
         title.textContent = `${r.person} · ${fmt(amt)}`;
         const badge = document.createElement('span');
-        badge.className = 'badge';
+        badge.className = due === 0 ? 'badge done' : 'badge';
         badge.textContent = due === 0 ? 'Received Full' : `Due ${fmt(due)}`;
         title.appendChild(badge);
 
@@ -813,7 +818,7 @@
         const title = document.createElement('strong');
         title.textContent = `${d.person} · ${fmt(amt)}`;
         const badge = document.createElement('span');
-        badge.className = 'badge';
+        badge.className = rem === 0 ? 'badge done' : 'badge';
         badge.textContent = rem === 0 ? 'Paid Full' : `Left ${fmt(rem)}`;
         title.appendChild(badge);
 
