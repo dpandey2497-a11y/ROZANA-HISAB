@@ -104,6 +104,30 @@
       line-height: 1.1;
       margin-top: 2px;
     }
+    .catBankGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .catBankBox {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .catBankName {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .catBankAmt {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 4px;
+      line-height: 1.1;
+    }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
@@ -246,7 +270,10 @@
       <div class="card">
         <div class="top">
           <strong>Category Summary</strong>
-          <select id="inspectCat" style="width:auto; min-width:160px;"></select>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <select id="inspectCat" style="width:auto; min-width:160px;"></select>
+            <button class="ghost" id="delCatBtn" style="display:none;">Delete Category</button>
+          </div>
         </div>
         <div class="catHero">
           <div>
@@ -255,9 +282,9 @@
           </div>
           <div style="text-align:right;">
             <div class="muted" id="catHeroCount">0 entries</div>
-            <div class="muted" id="catHeroSplit" style="margin-top:4px;">No payments this month</div>
           </div>
         </div>
+        <div class="catBankGrid" id="catBankBlocks"></div>
         <div id="catList"></div>
       </div>
     </section>
@@ -472,6 +499,7 @@
     const catInp = document.getElementById('catInp');
     const payInp = document.getElementById('payInp');
     const inspectCat = document.getElementById('inspectCat');
+    const delCatBtn = document.getElementById('delCatBtn');
     const inspectPay = document.getElementById('inspectPay');
     const saveBtn = document.getElementById('saveBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
@@ -633,6 +661,7 @@
         delBtn.className = 'ghost';
         delBtn.textContent = 'Delete';
         delBtn.onclick = () => {
+          if (!confirm('Are You sure want to delete')) return;
           items = items.filter((it) => it.id !== x.id);
           if (editId === x.id) resetEdit();
           saveAll();
@@ -646,24 +675,41 @@
 
     function renderCategoryView(ym) {
       const cat = inspectCat.value;
+      delCatBtn.style.display = (cat !== 'ALL' && meta.cats.length > 1) ? 'inline-block' : 'none';
+
       const matched = items
         .filter((x) => x.date.startsWith(ym) && (cat === 'ALL' || x.cat === cat))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
       const total = matched.reduce((s, x) => s + x.amount, 0);
 
-      const grouped = {};
-      matched.forEach((x) => {
-        const k = cat === 'ALL' ? x.cat : x.pay;
-        grouped[k] = (grouped[k] || 0) + x.amount;
-      });
-      const breakdown = Object.keys(grouped).length
-        ? Object.entries(grouped).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${fmt(v)}`).join(' · ')
-        : 'No payments this month';
-
       document.getElementById('catHeroTitle').textContent = `${cat === 'ALL' ? 'All Categories' : cat} (${ym})`;
       document.getElementById('catHeroTotal').textContent = fmt(total);
       document.getElementById('catHeroCount').textContent = `${matched.length} ${matched.length === 1 ? 'entry' : 'entries'}`;
-      document.getElementById('catHeroSplit').textContent = breakdown;
+
+      const byBank = {};
+      matched.forEach((x) => {
+        byBank[x.pay] = (byBank[x.pay] || 0) + x.amount;
+      });
+      const bankBlocks = document.getElementById('catBankBlocks');
+      bankBlocks.innerHTML = '';
+      const bankEntries = Object.entries(byBank).sort((a, b) => b[1] - a[1]);
+      if (bankEntries.length) {
+        bankBlocks.style.display = 'grid';
+        bankEntries.forEach(([bank, amt]) => {
+          const card = document.createElement('div');
+          card.className = 'catBankBox';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'catBankName';
+          nameEl.textContent = bank;
+          const amtEl = document.createElement('div');
+          amtEl.className = 'catBankAmt';
+          amtEl.textContent = fmt(amt);
+          card.append(nameEl, amtEl);
+          bankBlocks.appendChild(card);
+        });
+      } else {
+        bankBlocks.style.display = 'none';
+      }
 
       renderEntries(document.getElementById('catList'), matched);
     }
@@ -783,6 +829,7 @@
         delBtn.className = 'ghost';
         delBtn.textContent = 'Delete';
         delBtn.onclick = () => {
+          if (!confirm('Are You sure want to delete')) return;
           receivables = receivables.filter((it) => it.id !== r.id);
           saveAll();
         };
@@ -867,6 +914,7 @@
         delBtn.className = 'ghost';
         delBtn.textContent = 'Delete';
         delBtn.onclick = () => {
+          if (!confirm('Are You sure want to delete')) return;
           debts = debts.filter((it) => it.id !== d.id);
           saveAll();
         };
@@ -908,6 +956,15 @@
     recFilterPerson.onchange = renderReceivableView;
     debtFilterPerson.onchange = renderDebtView;
     cancelEditBtn.onclick = resetEdit;
+
+    delCatBtn.onclick = () => {
+      const cat = inspectCat.value;
+      if (cat === 'ALL' || meta.cats.length <= 1) return;
+      if (!confirm('Are You sure want to delete')) return;
+      meta.cats = meta.cats.filter((c) => c !== cat);
+      inspectCat.value = 'ALL';
+      saveAll();
+    };
 
     saveBtn.onclick = () => {
       const amount = Number(amtInp.value);
