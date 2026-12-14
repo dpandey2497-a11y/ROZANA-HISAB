@@ -106,7 +106,7 @@
     }
     .catBankGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
       gap: 8px;
       margin-top: 10px;
     }
@@ -117,7 +117,7 @@
       padding: 12px 14px;
     }
     .catBankName {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
       color: var(--text);
     }
@@ -325,6 +325,7 @@
           </div>
         </div>
         <div class="split" id="payBox"></div>
+        <div class="catBankGrid" id="payGroupBlocks"></div>
         <div id="payList"></div>
       </div>
     </section>
@@ -766,13 +767,12 @@
       document.getElementById('payLeftVal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
       const grouped = {};
+      const counts = {};
       matched.forEach((x) => {
         const k = mode === 'ALL' ? x.pay : x.cat;
         grouped[k] = (grouped[k] || 0) + x.amount;
+        counts[k] = (counts[k] || 0) + 1;
       });
-      const breakdown = Object.keys(grouped).length
-        ? Object.entries(grouped).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${fmt(v)}`).join(' · ')
-        : 'No spending this month';
 
       const box = document.getElementById('payBox');
       box.innerHTML = '';
@@ -783,11 +783,52 @@
       cnt.className = 'muted';
       cnt.textContent = ` · ${matched.length} ${matched.length === 1 ? 'entry' : 'entries'}`;
       l1.append(st, cnt);
+      box.appendChild(l1);
 
-      const l2 = document.createElement('div');
-      l2.className = 'muted';
-      l2.textContent = breakdown;
-      box.append(l1, l2);
+      const groupBlocks = document.getElementById('payGroupBlocks');
+      groupBlocks.innerHTML = '';
+      const groupEntries = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
+      if (groupEntries.length) {
+        groupBlocks.style.display = 'grid';
+        groupEntries.forEach(([label, amt]) => {
+          const card = document.createElement('div');
+          card.className = 'catBankBox';
+          card.style.cursor = 'pointer';
+          card.onclick = () => {
+            if (mode === 'ALL') {
+              inspectPay.value = label;
+              renderPaymentView(ym);
+            } else if (meta.cats.includes(label)) {
+              inspectCat.value = label;
+              renderCategoryView(ym);
+              switchTab('category');
+            }
+          };
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'catBankName';
+          nameEl.textContent = label;
+
+          const amtEl = document.createElement('div');
+          amtEl.className = 'catBankAmt';
+          amtEl.textContent = fmt(amt);
+
+          const cEl = document.createElement('div');
+          cEl.className = 'muted';
+          cEl.style.marginTop = '4px';
+          const n = counts[label] || 0;
+          cEl.textContent = `${n} ${n === 1 ? 'entry' : 'entries'}`;
+
+          card.append(nameEl, amtEl, cEl);
+          groupBlocks.appendChild(card);
+        });
+      } else {
+        groupBlocks.style.display = 'none';
+        const empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.textContent = 'No spending this month';
+        box.appendChild(empty);
+      }
 
       renderEntries(document.getElementById('payList'), matched);
     }
