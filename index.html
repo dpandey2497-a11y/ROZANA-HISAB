@@ -194,6 +194,17 @@
       border-color: #1B7A43;
       color: #FFFFFF;
     }
+    .addMsg {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #1B7A43;
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -213,16 +224,16 @@
           <input id="monthInp" type="month" style="width:auto; min-height:38px;" />
         </div>
         <div class="stats">
-          <div class="box">
-            <div class="muted">Today</div>
-            <div class="val" id="todayTotal">₹0</div>
+          <div class="box" id="budgetBox">
+            <div class="muted">Total Budget</div>
+            <div class="val" id="totalBudgetVal">₹12,000</div>
           </div>
           <div class="box">
             <div class="muted">This Month</div>
             <div class="val" id="monthTotal">₹0</div>
           </div>
-          <div class="box" id="budgetBox">
-            <div class="muted" id="budgetLabel">Left (₹12,000)</div>
+          <div class="box" id="leftBox">
+            <div class="muted">Left Money</div>
             <div class="val" id="leftTotal">₹12,000</div>
           </div>
         </div>
@@ -266,6 +277,7 @@
           <button id="saveBtn" style="flex:0 0 auto;">Add</button>
           <button class="ghost" id="cancelEditBtn" style="display:none; flex:0 0 auto;">Cancel</button>
         </div>
+        <div id="addSuccessMsg" class="addMsg">Successful Add</div>
       </div>
     </section>
 
@@ -494,6 +506,7 @@
     if (meta.theme === 'night') document.body.classList.add('night');
 
     let editId = null;
+    let msgTimer = null;
 
     const dateInp = document.getElementById('dateInp');
     const monthInp = document.getElementById('monthInp');
@@ -508,6 +521,7 @@
     const saveBtn = document.getElementById('saveBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
     const formTitle = document.getElementById('formTitle');
+    const addSuccessMsg = document.getElementById('addSuccessMsg');
 
     const recDateInp = document.getElementById('recDateInp');
     const recFilterPerson = document.getElementById('recFilterPerson');
@@ -518,6 +532,14 @@
     recDateInp.value = todayStr();
     debtDateInp.value = todayStr();
     monthInp.value = todayStr().slice(0, 7);
+
+    function showAddMessage() {
+      addSuccessMsg.style.display = 'block';
+      clearTimeout(msgTimer);
+      msgTimer = setTimeout(() => {
+        addSuccessMsg.style.display = 'none';
+      }, 2200);
+    }
 
     function switchTab(name) {
       document.querySelectorAll('.tab').forEach((btn) => {
@@ -944,17 +966,14 @@
       const today = todayStr();
       const ym = monthInp.value || today.slice(0, 7);
 
-      let tSum = 0;
       let mSum = 0;
       items.forEach((x) => {
-        if (x.date === today) tSum += x.amount;
         if (x.date.startsWith(ym)) mSum += x.amount;
       });
 
       const left = meta.limit - mSum;
-      document.getElementById('todayTotal').textContent = fmt(tSum);
+      document.getElementById('totalBudgetVal').textContent = fmt(meta.limit);
       document.getElementById('monthTotal').textContent = fmt(mSum);
-      document.getElementById('budgetLabel').textContent = `Left (${fmt(meta.limit)})`;
       document.getElementById('leftTotal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
       renderCategoryView(ym);
@@ -1010,54 +1029,21 @@
       monthInp.value = date.slice(0, 7);
       resetEdit();
       saveAll();
+      showAddMessage();
     };
 
-    document.getElementById('recAddBtn').onclick = () => {
-      const person = document.getElementById('recPersonInp').value.trim();
-      const amount = Number(document.getElementById('recAmtInp').value);
-      if (!person || !amount || amount <= 0) return;
-      receivables.push({
-        id: Date.now(),
-        person,
-        amount,
-        received: 0,
-        date: recDateInp.value || todayStr(),
-        note: document.getElementById('recNoteInp').value.trim()
-      });
-      document.getElementById('recPersonInp').value = '';
-      document.getElementById('recAmtInp').value = '';
-      document.getElementById('recNoteInp').value = '';
-      saveAll();
-    };
-
-    document.getElementById('debtAddBtn').onclick = () => {
-      const person = document.getElementById('debtPersonInp').value.trim();
-      const amount = Number(document.getElementById('debtAmtInp').value);
-      if (!person || !amount || amount <= 0) return;
-      debts.push({
-        id: Date.now(),
-        person,
-        amount,
-        paid: 0,
-        date: debtDateInp.value || todayStr(),
-        note: document.getElementById('debtNoteInp').value.trim()
-      });
-      document.getElementById('debtPersonInp').value = '';
-      document.getElementById('debtAmtInp').value = '';
-      document.getElementById('debtNoteInp').value = '';
-      saveAll();
-    };
-
-    document.getElementById('budgetBox').onclick = () => {
+    function editMainBudget() {
       const val = Number(prompt('Monthly budget (₹):', meta.limit));
       if (val > 0) { meta.limit = val; saveAll(); }
-    };
+    }
+
+    document.getElementById('budgetBox').onclick = editMainBudget;
+    document.getElementById('leftBox').onclick = editMainBudget;
 
     document.getElementById('payBudgetBox').onclick = () => {
       const mode = inspectPay.value;
       if (mode === 'ALL') {
-        const val = Number(prompt('Monthly budget (₹):', meta.limit));
-        if (val > 0) { meta.limit = val; saveAll(); }
+        editMainBudget();
         return;
       }
       const raw = prompt(`${mode} monthly budget (₹) — leave blank to use main budget:`, meta.payLimits[mode] || '');
