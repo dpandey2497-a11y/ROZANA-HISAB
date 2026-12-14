@@ -63,6 +63,11 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: start;
     }
+    .leftCol {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
     @media (max-width: 720px) {
       .homeGrid { grid-template-columns: 1fr; }
       .tabs { grid-template-columns: repeat(3, 1fr); }
@@ -127,6 +132,10 @@
       color: var(--accent);
       margin-top: 4px;
       line-height: 1.1;
+    }
+    .bankCardTitle {
+      font-size: 16px;
+      font-weight: 800;
     }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -207,33 +216,37 @@
     </div>
 
     <section class="view homeGrid active" id="view-home">
-      <div class="card">
-        <div class="top">
-          <h1>Daily Expenses</h1>
-          <input id="monthInp" type="month" style="width:auto; min-height:38px;" />
-        </div>
-        <div class="stats">
-          <div class="box">
-            <div class="muted">Today</div>
-            <div class="val" id="todayTotal">₹0</div>
+      <div class="leftCol">
+        <div class="card">
+          <div class="top">
+            <h1>Daily Expenses</h1>
+            <input id="monthInp" type="month" style="width:auto; min-height:38px;" />
           </div>
-          <div class="box">
-            <div class="muted">This Month</div>
-            <div class="val" id="monthTotal">₹0</div>
+          <div class="stats">
+            <div class="box">
+              <div class="muted">Today</div>
+              <div class="val" id="todayTotal">₹0</div>
+            </div>
+            <div class="box">
+              <div class="muted">This Month</div>
+              <div class="val" id="monthTotal">₹0</div>
+            </div>
+            <div class="box" id="budgetBox">
+              <div class="muted" id="budgetLabel">Left (₹12,000)</div>
+              <div class="val" id="leftTotal">₹12,000</div>
+            </div>
           </div>
-          <div class="box" id="budgetBox">
-            <div class="muted" id="budgetLabel">Left (₹12,000)</div>
-            <div class="val" id="leftTotal">₹12,000</div>
+          <div class="row">
+            <button class="ghost" id="themeBtn">Day / Night</button>
+            <button class="ghost" id="fullBtn">Full Screen</button>
+            <button class="ghost" id="jsonBtn">JSON</button>
+            <button class="ghost" id="csvBtn">CSV</button>
+            <button class="ghost" id="importBtn">Restore</button>
+            <input id="importFile" type="file" accept="application/json" hidden />
           </div>
         </div>
-        <div class="row">
-          <button class="ghost" id="themeBtn">Day / Night</button>
-          <button class="ghost" id="fullBtn">Full Screen</button>
-          <button class="ghost" id="jsonBtn">JSON</button>
-          <button class="ghost" id="csvBtn">CSV</button>
-          <button class="ghost" id="importBtn">Restore</button>
-          <input id="importFile" type="file" accept="application/json" hidden />
-        </div>
+
+        <div id="homeBankBlocks" class="leftCol"></div>
       </div>
 
       <div class="card">
@@ -251,7 +264,10 @@
         <div class="grid2">
           <div>
             <label for="catInp">Category</label>
-            <select id="catInp"></select>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="catInp"></select>
+              <button type="button" class="ghost" id="delFormCatBtn" title="Delete selected category" style="flex:0 0 auto; padding:10px 11px;">Delete</button>
+            </div>
           </div>
           <div>
             <label for="payInp">Payment Mode</label>
@@ -452,6 +468,7 @@
     const CUSTOM_VAL = '__CUSTOM__';
     const DEFAULT_CATS = ['Milk', 'Tea', 'Banana', 'Eggs', 'Room Rent', 'Vegetable', 'Money Send'];
     const DEFAULT_PAYS = ['Kotak', 'PNB', 'Slice', 'Navi', 'Paytm'];
+    const BANK_PRIORITY = ['Slice', 'Kotak', 'Navi', 'PNB', 'Paytm'];
 
     function readJSON(k, fallback) {
       try {
@@ -497,6 +514,7 @@
     const amtInp = document.getElementById('amtInp');
     const noteInp = document.getElementById('noteInp');
     const catInp = document.getElementById('catInp');
+    const delFormCatBtn = document.getElementById('delFormCatBtn');
     const payInp = document.getElementById('payInp');
     const inspectCat = document.getElementById('inspectCat');
     const delCatBtn = document.getElementById('delCatBtn');
@@ -573,6 +591,12 @@
       fillSelect(inspectPay, meta.pays, { allLabel: 'All modes' });
       fillSelect(recFilterPerson, uniqueNames(receivables), { allLabel: 'All people' });
       fillSelect(debtFilterPerson, uniqueNames(debts), { allLabel: 'All lenders' });
+      updateFormCatDeleteBtn();
+    }
+
+    function updateFormCatDeleteBtn() {
+      const canDelete = catInp.value !== CUSTOM_VAL && meta.cats.length > 1;
+      delFormCatBtn.style.display = canDelete ? 'inline-block' : 'none';
     }
 
     function saveAll() {
@@ -585,7 +609,10 @@
     }
 
     function handleCustom(selectEl, key, label) {
-      if (selectEl.value !== CUSTOM_VAL) return;
+      if (selectEl.value !== CUSTOM_VAL) {
+        if (selectEl === catInp) updateFormCatDeleteBtn();
+        return;
+      }
       const name = (prompt(`Enter new ${label} name:`) || '').trim();
       if (name) {
         if (!meta[key].some((x) => x.toLowerCase() === name.toLowerCase())) meta[key].push(name);
@@ -594,6 +621,7 @@
         saveAll();
       } else {
         selectEl.value = meta[key][0];
+        if (selectEl === catInp) updateFormCatDeleteBtn();
       }
     }
 
@@ -610,6 +638,112 @@
       if (mode === 'ALL') return meta.limit;
       const custom = Number(meta.payLimits[mode]);
       return custom > 0 ? custom : meta.limit;
+    }
+
+    function editModeBudget(mode) {
+      const raw = prompt(`${mode} monthly budget (₹) — leave blank to use main budget (${fmt(meta.limit)}):`, meta.payLimits[mode] || '');
+      if (raw === null) return;
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        delete meta.payLimits[mode];
+        saveAll();
+        return;
+      }
+      const val = Number(trimmed);
+      if (val > 0) {
+        meta.payLimits[mode] = val;
+        saveAll();
+      }
+    }
+
+    function orderedBanks() {
+      const seen = new Set();
+      const list = [];
+      BANK_PRIORITY.forEach((b) => {
+        const match = meta.pays.find((p) => p.toLowerCase() === b.toLowerCase());
+        if (match && !seen.has(match.toLowerCase())) {
+          seen.add(match.toLowerCase());
+          list.push(match);
+        }
+      });
+      meta.pays.forEach((p) => {
+        if (!seen.has(p.toLowerCase())) {
+          seen.add(p.toLowerCase());
+          list.push(p);
+        }
+      });
+      return list;
+    }
+
+    function renderHomeBankBlocks(ym) {
+      const container = document.getElementById('homeBankBlocks');
+      container.innerHTML = '';
+
+      orderedBanks().forEach((bank) => {
+        const spent = items
+          .filter((x) => x.date.startsWith(ym) && x.pay.toLowerCase() === bank.toLowerCase())
+          .reduce((s, x) => s + Number(x.amount || 0), 0);
+        const budget = getModeBudget(bank);
+        const left = budget - spent;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'top';
+        const title = document.createElement('span');
+        title.className = 'bankCardTitle';
+        title.textContent = bank;
+        const ymTag = document.createElement('span');
+        ymTag.className = 'muted';
+        ymTag.textContent = ym;
+        header.append(title, ymTag);
+
+        const stats = document.createElement('div');
+        stats.className = 'stats';
+
+        const bBox = document.createElement('div');
+        bBox.className = 'box';
+        bBox.title = 'Tap to set budget';
+        bBox.onclick = () => editModeBudget(bank);
+        const bLbl = document.createElement('div');
+        bLbl.className = 'muted';
+        bLbl.textContent = 'Total Budget';
+        const bVal = document.createElement('div');
+        bVal.className = 'val';
+        bVal.textContent = fmt(budget);
+        bBox.append(bLbl, bVal);
+
+        const sBox = document.createElement('div');
+        sBox.className = 'box';
+        sBox.onclick = () => {
+          inspectPay.value = bank;
+          renderPaymentView(ym);
+          switchTab('payment');
+        };
+        const sLbl = document.createElement('div');
+        sLbl.className = 'muted';
+        sLbl.textContent = 'This Month';
+        const sVal = document.createElement('div');
+        sVal.className = 'val';
+        sVal.textContent = fmt(spent);
+        sBox.append(sLbl, sVal);
+
+        const lBox = document.createElement('div');
+        lBox.className = 'box';
+        lBox.onclick = () => editModeBudget(bank);
+        const lLbl = document.createElement('div');
+        lLbl.className = 'muted';
+        lLbl.textContent = 'Left Money';
+        const lVal = document.createElement('div');
+        lVal.className = 'val';
+        lVal.textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
+        lBox.append(lLbl, lVal);
+
+        stats.append(bBox, sBox, lBox);
+        card.append(header, stats);
+        container.appendChild(card);
+      });
     }
 
     function renderEntries(container, list) {
@@ -650,6 +784,7 @@
           syncDropdowns();
           catInp.value = x.cat;
           payInp.value = x.pay;
+          updateFormCatDeleteBtn();
           noteInp.value = x.note || '';
           formTitle.textContent = 'Edit Expense';
           saveBtn.textContent = 'Update';
@@ -942,6 +1077,7 @@
       document.getElementById('budgetLabel').textContent = `Left (${fmt(meta.limit)})`;
       document.getElementById('leftTotal').textContent = left >= 0 ? fmt(left) : `-${fmt(Math.abs(left))}`;
 
+      renderHomeBankBlocks(ym);
       renderCategoryView(ym);
       renderPaymentView(ym);
       renderReceivableView();
@@ -956,6 +1092,14 @@
     recFilterPerson.onchange = renderReceivableView;
     debtFilterPerson.onchange = renderDebtView;
     cancelEditBtn.onclick = resetEdit;
+
+    delFormCatBtn.onclick = () => {
+      const cat = catInp.value;
+      if (!cat || cat === CUSTOM_VAL || meta.cats.length <= 1) return;
+      if (!confirm('Are You sure want to delete')) return;
+      meta.cats = meta.cats.filter((c) => c !== cat);
+      saveAll();
+    };
 
     delCatBtn.onclick = () => {
       const cat = inspectCat.value;
@@ -1037,19 +1181,7 @@
         if (val > 0) { meta.limit = val; saveAll(); }
         return;
       }
-      const raw = prompt(`${mode} monthly budget (₹) — leave blank to use main budget:`, meta.payLimits[mode] || '');
-      if (raw === null) return;
-      const trimmed = raw.trim();
-      if (!trimmed) {
-        delete meta.payLimits[mode];
-        saveAll();
-        return;
-      }
-      const val = Number(trimmed);
-      if (val > 0) {
-        meta.payLimits[mode] = val;
-        saveAll();
-      }
+      editModeBudget(mode);
     };
 
     document.getElementById('themeBtn').onclick = () => {
